@@ -1,76 +1,24 @@
-# MoveMyPockets
+# MoveMyPockets (SPT 4.1 BepInEx Plugin)
 
-> moves special slots under pockets
+Source code for **MoveMyPockets**, a client-side BepInEx plugin for **Single Player Tarkov (SPT 4.1.x)** that rearranges the `ContainersPanel` UI to stack Special Slots vertically below the Pockets grid.
 
-**Author:** Meowcat  
-**Version:** 1.0.0  
-**SPT Version:** 4.1.6  
-**License:** Apache-2.0
+## How It Works
+- **Harmony Postfix (`ContainersPanel.Show`):** Reparents `Default Grids Template(Clone)` and `Special Slots Panel Template` inside `Content/Pockets Slot` into a dynamic `VerticalLayoutGroup` (`PocketsRightVerticalColumn`) separated by a configurable `LayoutElement` spacer.
+- **Live Layout Updates:** Hooks `ConfigEntry.SettingChanged` to immediately rebuild active `ContainersPanel` hierarchies or cleanly restore the vanilla horizontal hierarchy when toggled off.
 
----
+## Building from Source
+1. Clone the repository:
+   ```bash
+   git clone https://github.com
+   cd MoveMyPockets
+   ```
+2. Ensure your `.csproj` references point to your local SPT 4.1 `BepInEx` and `EscapeFromTarkov_Data/Managed` assemblies (`Assembly-CSharp.dll`, `BepInEx.dll`, `0Harmony.dll`, `spt-reflection.dll`, `UnityEngine.UI.dll`, etc.).
+3. Build in `Release` mode:
+   ```bash
+   dotnet build -c Release
+   ```
 
-## What This Mod Does
-
-Describe what your mod does here.
-
-This template includes a Harmony patch example using SPT's `ModulePatch` system. The example is in `Patches/` and is disabled until you enable it in `Plugin.cs`.
-
-### How Patches Work
-
-1. Create a class that inherits `ModulePatch`.
-2. Override `GetTargetMethod()` to specify which game method to patch.
-3. Add `[PatchPrefix]` and/or `[PatchPostfix]` static methods.
-4. Enable the example in `Plugin.Awake()` by uncommenting `new Patches.ExamplePatch().Enable()`.
-
----
-
-## Requirements
-
-- [SPT](https://sp-mod.com/) 4.1.2 or later 4.1.x installed (BepInEx is included)
-- .NET SDK (`netstandard2.1`-compatible) for building from source
-
----
-
-## Building
-
-```sh
-cd MoveMyPockets
-dotnet build -c Release
-```
-
-The PostBuild target automatically copies the compiled DLL to your SPT installation's `BepInEx\plugins\` folder.
-The project also packages the mod into a distributable `MoveMyPockets.zip` ready to be uploaded.
-
----
-
-## Installation
-
-1. Build the project (see above) **or** download the latest release DLL.
-2. Copy `MoveMyPockets.dll` to `<SPT install>\BepInEx\plugins\`.
-3. Launch SPT as usual.
-
----
-
-## Project Structure
-
-```
-MoveMyPockets/
-├── MoveMyPockets.csproj   <- project file with DLL references
-├── Plugin.cs              <- BepInEx plugin entry point
-├── Patches/
-│   └── ExamplePatch.cs    <- Harmony patch example (Prefix/Postfix)
-├── README.md
-└── .gitignore
-```
-
----
-
-## Learning Resources
-
-| Resource | URL |
-|---|---|
-| SPT Client Mod Migration (4.1) | https://wiki.sp-tushonka.com/en/modding/SPT_41_Modding/Client_40_to_41 |
-| Harmony Patching Docs | https://harmony.pardeike.net/articles/patching.html |
-| SPT Wiki Modding Resources | https://wiki.sp-tushonka.com/en/modding/Modding_Resources |
-
----
+## License & Disclosure
+- **License:** Licensed under the [Apache License 2.0](LICENSE).
+- **Author:** Meowcat
+- **AI Assistance Disclosure:** This project was developed with AI assistance for C# scripting, Unity UI / EFT Harmony patching, and documentation.All source code was reviewed, built, and verified in live SPT 4.1.x raids by the author.
