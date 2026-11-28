@@ -1,48 +1,26 @@
-using EFT;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using System.Reflection;
-using System.Collections;
-using EFT.InventoryLogic;
 using EFT.UI;
-using EFT.UI.DragAndDrop;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Meowcat.MoveMyPockets.Patches
 {   
-    // All patches must inherit ModulePatch from SPT.Reflection.
-    // Enable this patch in Plugin.cs with: new Patches.ExamplePatch().Enable();
     internal class ContainerPanelsPatch : ModulePatch
     {   
         private const float MinSpecialSlotsHeight = 76f;
 
         protected override MethodBase GetTargetMethod()
         {
-            // Target the method you want to patch.
-            // This example patches Player.Jump() as a demonstration.
-            // return AccessTools.Method(typeof(Player), nameof(Player.Jump));
-
             // Target ContainersPanel.Show in Assembly-CSharp
             return AccessTools.Method(typeof(ContainersPanel), nameof(ContainersPanel.Show));
         }
 
-        // [PatchPrefix]
-        // static bool Prefix()
-        // {
-        //     // Prefix runs BEFORE the original method.
-        //     // Return true  -> original code will still execute.
-        //     // Return false -> original code is skipped.
-
-        //     Plugin.LogSource.LogWarning("Player is about to jump!");
-        //     return true;
-        // }
-
         [PatchPostfix]
         static void Postfix(ContainersPanel __instance)
         {   
-            // Postfix runs AFTER the original method has executed.
-            Plugin.LogSource.LogInfo("[Move My Pockets] trying to move all the special things!");
+            Plugin.LogSource.LogDebug("[Move My Pockets] trying to move all the special things!");
             ApplyLayout(__instance, Plugin.configEnableMod.Value);
         }
 

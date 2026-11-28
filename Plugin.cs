@@ -1,7 +1,6 @@
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Configuration;
-using UnityEngine;
 
 namespace Meowcat.MoveMyPockets
 {
@@ -22,9 +21,6 @@ namespace Meowcat.MoveMyPockets
 
             InitConfiguration();
 
-            // Enable your patches here. Each patch class inherits ModulePatch.
-            // Uncomment the line below to enable the example patch:
-
             _containersPatch = new Patches.ContainerPanelsPatch();
             if (configEnableMod.Value)
             {
@@ -34,7 +30,6 @@ namespace Meowcat.MoveMyPockets
 
         private void InitConfiguration()
         {
-            // Boolean setting
             configEnableMod = Config.Bind(
                 "General",
                 "Enable Mod",
