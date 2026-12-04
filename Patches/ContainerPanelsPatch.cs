@@ -6,20 +6,45 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace Meowcat.MoveMyPockets.Patches
-{   
+{
     internal class ContainerPanelsPatch : ModulePatch
-    {   
+    {
         private const float MinSpecialSlotsHeight = 76f;
 
         protected override MethodBase GetTargetMethod()
         {
-            // Target ContainersPanel.Show in Assembly-CSharp
             return AccessTools.Method(typeof(ContainersPanel), nameof(ContainersPanel.Show));
+        }
+
+        [PatchPrefix]
+        static void Prefix(ContainersPanel __instance)
+        {
+            if (__instance == null) return;
+            Transform pocketsSlot = __instance.transform.Find("Content/Pockets Slot");
+            if (pocketsSlot == null) return;
+
+            Transform rightColumn = pocketsSlot.Find("PocketsRightVerticalColumn");
+            if (rightColumn != null)
+            {
+                Transform dogtagInCol = rightColumn.Find("Dogtag Slot");
+                if (dogtagInCol != null)
+                {
+                    dogtagInCol.SetParent(pocketsSlot, false);
+                }
+            }
+
+            RectTransform directDogtag = pocketsSlot.Find("Dogtag Slot") as RectTransform;
+            if (directDogtag != null)
+            {
+                LayoutElement addedLayout = directDogtag.GetComponent<LayoutElement>();
+                if (addedLayout != null) Object.DestroyImmediate(addedLayout);
+                directDogtag.sizeDelta = new Vector2(64f, 64f);
+            }
         }
 
         [PatchPostfix]
         static void Postfix(ContainersPanel __instance)
-        {   
+        {
             Plugin.LogSource.LogDebug("[Move My Pockets] trying to move all the special things!");
             ApplyLayout(__instance, Plugin.configEnableMod.Value);
         }
@@ -44,17 +69,11 @@ namespace Meowcat.MoveMyPockets.Patches
             Transform rightColumn = pocketsSlot.Find("PocketsRightVerticalColumn");
 
             RectTransform directGrid = pocketsSlot.Find("Default Grids Template(Clone)") as RectTransform;
-            RectTransform directSpecial = pocketsSlot.Find("Special Slots Panel Template") as RectTransform;
-
             RectTransform pocketsGridRect = directGrid ?? (rightColumn != null
                 ? rightColumn.Find("Default Grids Template(Clone)") as RectTransform
                 : null);
 
-            RectTransform specialSlotsRect = directSpecial ?? (rightColumn != null
-                ? rightColumn.Find("Special Slots Panel Template") as RectTransform
-                : null);
-
-            if (pocketsGridRect == null || specialSlotsRect == null) return;
+            if (pocketsGridRect == null) return;
 
             if (directGrid != null && rightColumn != null)
             {
@@ -65,30 +84,100 @@ namespace Meowcat.MoveMyPockets.Patches
                 }
             }
 
-            if (!enabled)
+            RectTransform secondarySlotRect = FindSecondarySlot(pocketsSlot, rightColumn, header, pocketsGridRect);
+            if (secondarySlotRect == null)
             {
-                RestoreVanilla(pocketsSlot, pocketsRect, header, rightColumn, pocketsGridRect, specialSlotsRect);
+                if (rightColumn != null)
+                {
+                    RectTransform existingSecondary = (rightColumn.Find("Special Slots Panel Template") ?? rightColumn.Find("Dogtag Slot")) as RectTransform;
+                    if (existingSecondary != null)
+                    {
+                        RestoreVanilla(pocketsSlot, pocketsRect, header, rightColumn, pocketsGridRect, existingSecondary);
+                    }
+                }
                 return;
             }
 
-            ApplyVertical(pocketsSlot, pocketsRect, header, rightColumn, pocketsGridRect, specialSlotsRect);
+            if (secondarySlotRect.name == "Dogtag Slot")
+            {
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(pocketsGridRect);
+                float gridWidth = Mathf.Max(
+                    GetMaxChildDimension(pocketsGridRect, false),
+                    LayoutUtility.GetPreferredWidth(pocketsGridRect)
+                );
+                if (gridWidth <= 400f)
+                {
+                    if (rightColumn != null)
+                    {
+                        RestoreVanilla(pocketsSlot, pocketsRect, header, rightColumn, pocketsGridRect, secondarySlotRect);
+                    }
+                    return;
+                }
+            }
+
+            if (!enabled)
+            {
+                RestoreVanilla(pocketsSlot, pocketsRect, header, rightColumn, pocketsGridRect, secondarySlotRect);
+                return;
+            }
+
+            ApplyVertical(pocketsSlot, pocketsRect, header, rightColumn, pocketsGridRect, secondarySlotRect);
+        }
+
+        private static RectTransform FindSecondarySlot(
+            Transform pocketsSlot, Transform rightColumn, Transform header, RectTransform pocketsGridRect)
+        {
+            string[] names = Plugin.configFixBotDogtagSlot.Value
+                ? new[] { "Special Slots Panel Template", "Dogtag Slot" }
+                : new[] { "Special Slots Panel Template" };
+
+            foreach (string slotName in names)
+            {
+                RectTransform direct = pocketsSlot.Find(slotName) as RectTransform;
+                if (direct != null && direct.gameObject.activeSelf)
+                {
+                    if (rightColumn != null)
+                    {
+                        Transform stale = rightColumn.Find(slotName);
+                        if (stale != null && stale != direct)
+                            Object.DestroyImmediate(stale.gameObject);
+                    }
+                    return direct;
+                }
+
+                if (rightColumn != null)
+                {
+                    RectTransform inCol = rightColumn.Find(slotName) as RectTransform;
+                    if (inCol != null && inCol.gameObject.activeSelf)
+                        return inCol;
+                }
+            }
+            return null;
         }
 
         private static void RestoreVanilla(
             Transform pocketsSlot, RectTransform pocketsRect, Transform header,
-            Transform rightColumn, RectTransform pocketsGridRect, RectTransform specialSlotsRect)
+            Transform rightColumn, RectTransform pocketsGridRect, RectTransform secondarySlotRect)
         {
             if (rightColumn != null)
             {
                 if (pocketsGridRect.parent == rightColumn) pocketsGridRect.SetParent(pocketsSlot, false);
-                if (specialSlotsRect.parent == rightColumn) specialSlotsRect.SetParent(pocketsSlot, false);
+                if (secondarySlotRect.parent == rightColumn) secondarySlotRect.SetParent(pocketsSlot, false);
                 Object.DestroyImmediate(rightColumn.gameObject);
+            }
+
+            if (secondarySlotRect.name == "Dogtag Slot")
+            {
+                LayoutElement addedLayout = secondarySlotRect.GetComponent<LayoutElement>();
+                if (addedLayout != null) Object.DestroyImmediate(addedLayout);
+                secondarySlotRect.sizeDelta = new Vector2(64f, 64f);
             }
 
             int idx = 0;
             if (header != null) header.SetSiblingIndex(idx++);
             pocketsGridRect.SetSiblingIndex(idx++);
-            specialSlotsRect.SetSiblingIndex(idx++);
+            secondarySlotRect.SetSiblingIndex(idx++);
 
             float restoredGridH = GetMaxChildDimension(pocketsGridRect, true);
             if (pocketsRect != null)
@@ -108,7 +197,7 @@ namespace Meowcat.MoveMyPockets.Patches
 
         private static void ApplyVertical(
             Transform pocketsSlot, RectTransform pocketsRect, Transform header,
-            Transform rightColumn, RectTransform pocketsGridRect, RectTransform specialSlotsRect)
+            Transform rightColumn, RectTransform pocketsGridRect, RectTransform secondarySlotRect)
         {
             if (rightColumn == null)
             {
@@ -133,24 +222,32 @@ namespace Meowcat.MoveMyPockets.Patches
             else { rightColumn.SetSiblingIndex(0); }
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(pocketsGridRect);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(specialSlotsRect);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(secondarySlotRect);
 
             float actualGridHeight = GetMaxChildDimension(pocketsGridRect, true);
             float actualGridWidth = GetMaxChildDimension(pocketsGridRect, false);
             pocketsGridRect.sizeDelta = new Vector2(actualGridWidth, actualGridHeight);
 
-            float measuredSpecialHeight = Mathf.Max(
-                specialSlotsRect.rect.height,
-                LayoutUtility.GetPreferredHeight(specialSlotsRect),
-                MinSpecialSlotsHeight
-            );
-            float measuredSpecialWidth = Mathf.Max(
-                specialSlotsRect.rect.width,
-                LayoutUtility.GetPreferredWidth(specialSlotsRect)
-            );
-            specialSlotsRect.sizeDelta = new Vector2(measuredSpecialWidth, measuredSpecialHeight);
+            bool isSpecialSlots = secondarySlotRect.name == "Special Slots Panel Template";
+            float minSecondaryHeight = isSpecialSlots ? MinSpecialSlotsHeight : Mathf.Max(64f, GetMaxChildDimension(secondarySlotRect, true));
+            float minSecondaryWidth = isSpecialSlots ? 0f : Mathf.Max(64f, GetMaxChildDimension(secondarySlotRect, false));
 
-            float spacingAboveSpecial = Plugin.configSpecialSlotsSpacing.Value;
+            float measuredSecondaryHeight = Mathf.Max(
+                secondarySlotRect.rect.height,
+                LayoutUtility.GetPreferredHeight(secondarySlotRect),
+                minSecondaryHeight
+            );
+            float measuredSecondaryWidth = Mathf.Max(
+                secondarySlotRect.rect.width,
+                LayoutUtility.GetPreferredWidth(secondarySlotRect),
+                minSecondaryWidth
+            );
+            secondarySlotRect.sizeDelta = new Vector2(measuredSecondaryWidth, measuredSecondaryHeight);
+
+            float spacingAboveSecondary = isSpecialSlots
+                ? Plugin.configSpecialSlotsSpacing.Value
+                : Plugin.configDogtagSlotSpacing.Value;
+
             Transform spacer = rightColumn.Find("SpecialSlotsTopSpacer");
             if (spacer == null)
             {
@@ -159,30 +256,30 @@ namespace Meowcat.MoveMyPockets.Patches
                 spacer = spacerObj.transform;
             }
             RectTransform spacerRect = spacer as RectTransform;
-            if (spacerRect != null) spacerRect.sizeDelta = new Vector2(10f, spacingAboveSpecial);
+            if (spacerRect != null) spacerRect.sizeDelta = new Vector2(10f, spacingAboveSecondary);
 
             LayoutElement spacerLayout = spacer.GetComponent<LayoutElement>();
-            spacerLayout.minHeight = spacingAboveSpecial;
-            spacerLayout.preferredHeight = spacingAboveSpecial;
+            spacerLayout.minHeight = spacingAboveSecondary;
+            spacerLayout.preferredHeight = spacingAboveSecondary;
 
             if (pocketsGridRect.parent != rightColumn) pocketsGridRect.SetParent(rightColumn, false);
-            if (specialSlotsRect.parent != rightColumn) specialSlotsRect.SetParent(rightColumn, false);
+            if (secondarySlotRect.parent != rightColumn) secondarySlotRect.SetParent(rightColumn, false);
 
             pocketsGridRect.SetSiblingIndex(0);
             spacer.SetSiblingIndex(1);
-            specialSlotsRect.SetSiblingIndex(2);
+            secondarySlotRect.SetSiblingIndex(2);
 
-            LayoutElement specLayout = specialSlotsRect.GetComponent<LayoutElement>();
-            if (specLayout == null) specLayout = specialSlotsRect.gameObject.AddComponent<LayoutElement>();
-            specLayout.ignoreLayout = false;
-            
+            LayoutElement secLayout = secondarySlotRect.GetComponent<LayoutElement>();
+            if (secLayout == null) secLayout = secondarySlotRect.gameObject.AddComponent<LayoutElement>();
+            secLayout.ignoreLayout = false;
+
             float bottomSpacing = Plugin.configSpecialSlotsBottomSpacing.Value;
-            float totalHeight = actualGridHeight + spacingAboveSpecial + measuredSpecialHeight + bottomSpacing;
+            float totalHeight = actualGridHeight + spacingAboveSecondary + measuredSecondaryHeight + bottomSpacing;
 
             RectTransform rightColRect = rightColumn as RectTransform;
             if (rightColRect != null)
             {
-                rightColRect.sizeDelta = new Vector2(Mathf.Max(actualGridWidth, measuredSpecialWidth), totalHeight);
+                rightColRect.sizeDelta = new Vector2(Mathf.Max(actualGridWidth, measuredSecondaryWidth), totalHeight);
             }
 
             if (pocketsRect != null) pocketsRect.sizeDelta = new Vector2(pocketsRect.sizeDelta.x, totalHeight);

@@ -4,20 +4,22 @@ using BepInEx.Configuration;
 
 namespace Meowcat.MoveMyPockets
 {
-    [BepInPlugin("Meowcat.MoveMyPockets", "MoveMyPockets", "1.0.0")]
+    [BepInPlugin("Meowcat.MoveMyPockets", "MoveMyPockets", "1.0.1")]
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource LogSource;
         public static ConfigEntry<bool> configEnableMod;
+        public static ConfigEntry<bool> configFixBotDogtagSlot;
         public static ConfigEntry<float> configSpecialSlotsSpacing;
         public static ConfigEntry<float> configSpecialSlotsBottomSpacing;
+        public static ConfigEntry<float> configDogtagSlotSpacing;
 
         private Patches.ContainerPanelsPatch _containersPatch;
 
         private void Awake()
         {
             LogSource = Logger;
-            LogSource.LogInfo("MoveMyPockets loaded!");
+            LogSource.LogInfo("MoveMyPockets 1.0.1 loaded!");
 
             InitConfiguration();
 
@@ -37,6 +39,13 @@ namespace Meowcat.MoveMyPockets
                 "Enables or disables the mod entirely."
             );
 
+            configFixBotDogtagSlot = Config.Bind(
+                "General",
+                "Fix Bot Dogtag Slot",
+                false,
+                "Fixes vanilla clipping/overlap with >6-wide bot/boss pockets"
+            );
+
             configSpecialSlotsSpacing = Config.Bind(
                 "Layout",
                 "Space Above Special Slots",
@@ -52,12 +61,21 @@ namespace Meowcat.MoveMyPockets
                 "Space Below Special Slots",
                 0f,
                 new ConfigDescription(
-                    "Adjusts vertical spacing (in pixels) between Special Slots and the Backpack container below it.",
+                    "Adjusts vertical spacing (in pixels) between Special Slots (or Dogtag slot) and the Backpack container below it.",
                     new AcceptableValueRange<float>(-15f, 40f)
                 )
             );
 
-            // Live toggle Enable / Disable from F12
+            configDogtagSlotSpacing = Config.Bind(
+                "Layout",
+                "Space Above Bot Dogtag Slot",
+                8f,
+                new ConfigDescription(
+                    "Vertical spacing (in pixels) between the bottom of Pockets and the Dogtag slot on corpses.",
+                    new AcceptableValueRange<float>(0f, 40f)
+                )
+            );
+
             configEnableMod.SettingChanged += (sender, args) =>
             {
                 if (configEnableMod.Value)
@@ -72,21 +90,29 @@ namespace Meowcat.MoveMyPockets
                 }
             };
 
-            // Live update spacing slider from F12
+            configFixBotDogtagSlot.SettingChanged += (sender, args) =>
+            {
+                if (!configEnableMod.Value) return;
+
+                Patches.ContainerPanelsPatch.RefreshActivePanels(true);
+            };
+
             configSpecialSlotsSpacing.SettingChanged += (sender, args) =>
             {
                 if (configEnableMod.Value)
-                {
                     Patches.ContainerPanelsPatch.RefreshActivePanels(true);
-                }
             };
 
             configSpecialSlotsBottomSpacing.SettingChanged += (sender, args) =>
             {
                 if (configEnableMod.Value)
-                {
                     Patches.ContainerPanelsPatch.RefreshActivePanels(true);
-                }
+            };
+
+            configDogtagSlotSpacing.SettingChanged += (sender, args) =>
+            {
+                if (configEnableMod.Value)
+                    Patches.ContainerPanelsPatch.RefreshActivePanels(true);
             };
         }
     }
