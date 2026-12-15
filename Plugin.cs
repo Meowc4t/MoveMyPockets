@@ -4,7 +4,7 @@ using BepInEx.Configuration;
 
 namespace Meowcat.MoveMyPockets
 {
-    [BepInPlugin("Meowcat.MoveMyPockets", "MoveMyPockets", "1.0.1")]
+    [BepInPlugin("Meowcat.MoveMyPockets", "MoveMyPockets", "1.0.2")]
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource LogSource;
@@ -19,7 +19,7 @@ namespace Meowcat.MoveMyPockets
         private void Awake()
         {
             LogSource = Logger;
-            LogSource.LogInfo("MoveMyPockets 1.0.1 loaded!");
+            LogSource.LogInfo("MoveMyPockets 1.0.2 loaded!");
 
             InitConfiguration();
 
